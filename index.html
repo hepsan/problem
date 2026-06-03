@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Schack & Pussel</title>
+    <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            background-color: #f4f4f9; 
+            padding: 20px; 
+            margin: 0;
+        }
+        h1 { color: #333; }
+        #myBoard { width: 100%; max-width: 400px; margin-bottom: 20px; }
+        .controls { margin-bottom: 20px; display: flex; gap: 10px; }
+        button { 
+            padding: 12px 20px; 
+            font-size: 16px; 
+            cursor: pointer; 
+            background-color: #2c3e50; 
+            color: white; 
+            border: none; 
+            border-radius: 8px; 
+            transition: 0.2s;
+        }
+        button:hover { background-color: #1a252f; }
+        #status { 
+            font-size: 18px; 
+            font-weight: bold; 
+            color: #2c3e50; 
+            text-align: center;
+            min-height: 24px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Schack & Pussel</h1>
+    
+    <div class="controls">
+        <button onclick="startFreeGame()">Fritt Spel</button>
+        <button onclick="startPuzzle()">Schackmatt-pussel</button>
+    </div>
+
+    <div id="myBoard"></div>
+    <div id="status">Klicka på en knapp för att börja!</div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+
+    <script>
+        var board = null;
+        var game = new Chess();
+        var isPuzzle = false;
+        
+        // FEN för Scholar's mate (Matt i 1 för vit)
+        var puzzleFen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 4';
+
+        // Kontrollerar om man får plocka upp en pjäs
+        function onDragStart(source, piece, position, orientation) {
+            if (game.game_over()) return false;
+            
+            // Se till att man bara kan dra pjäser för den färg vars tur det är
+            if ((game.turn() === 'w' && piece.search(/^b/) !== -1) ||
+                (game.turn() === 'b' && piece.search(/^w/) !== -1)) {
+                return false;
+            }
+        }
+
+        // Hanterar vad som händer när man släpper en pjäs
+        function onDrop(source, target) {
+            var move = game.move({
+                from: source,
+                to: target,
+                promotion: 'q' // Uppgraderar alltid till dam för enkelhetens skull
+            });
+
+            // Om draget är ogiltigt, hoppa tillbaka
+            if (move === null) return 'snapback';
+
+            if (isPuzzle) {
+                if (game.in_checkmate()) {
+                    document.getElementById('status').innerText = 'Snyggt jobbat! Det är schackmatt!';
+                } else {
+                    game.undo(); // Ångra draget
+                    document.getElementById('status').innerText = 'Giltigt drag, men inte schackmatt. Försök igen.';
+                    return 'snapback';
+                }
+            } else {
+                updateStatus();
+            }
+        }
+
+        // Synkroniserar brädet med spelets logik efter draget
+        function onSnapEnd() {
+            board.position(game.fen());
+        }
+
+        // Uppdaterar texten under brädet
+        function updateStatus() {
+            if (isPuzzle) return;
+            
+            var status = '';
+            var moveColor = (game.turn() === 'w') ? 'Vit' : 'Svart';
+
+            if (game.in_checkmate()) {
+                status = 'Spelet är slut, ' + moveColor + ' är schackmattad.';
+            } else if (game.in_draw()) {
+                status = 'Spelet är slut, remi.';
+            } else {
+                status = moveColor + 's tur att dra.';
+                if (game.in_check()) {
+                    status += ' (' + moveColor + ' är i schack!)';
+                }
+            }
+            document.getElementById('status').innerText = status;
+        }
+
+        // Grundinställningar för brädet
+        var config = {
+            draggable: true,
+            position: 'empty',
+            onDragStart: onDragStart,
+            onDrop: onDrop,
+            onSnapEnd: onSnapEnd,
+            // Hämtar bilder för pjäserna automatiskt
+            pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+        };
+        
+        board = Chessboard('myBoard', config);
+
+        // Startar ett vanligt parti
+        function startFreeGame() {
+            isPuzzle = false;
+            game.reset();
+            board.position('start');
+            updateStatus();
+        }
+
+        // Startar pusselläget
+        function startPuzzle() {
+            isPuzzle = true;
+            game.load(puzzleFen);
+            board.position(puzzleFen);
+            document.getElementById('status').innerText = "Hitta draget som ger schackmatt i ett drag! (Vit drar)";
+        }
+    </script>
+</body>
+</html>
